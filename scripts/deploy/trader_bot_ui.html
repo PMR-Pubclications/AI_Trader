@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Trader_Bot Live Console</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0b0f17; color: #e6edf3; margin: 0; padding: 20px; }
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; max-width: 1200px; margin: auto; }
+    .card { background: #131b26; border: 1px solid #263244; border-radius: 10px; padding: 16px; }
+    button { padding: 10px 14px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 600; margin-right: 8px; }
+    .approve { background: #16a34a; color: #fff; }
+    .reject { background: #dc2626; color: #fff; }
+    .speak { background: #2563eb; color: #fff; }
+    canvas { width: 100%; height: 260px; background: #0d131c; border-radius: 8px; }
+    .mono { font-family: ui-monospace, monospace; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="grid">
+    <div class="card">
+      <h2>Trader_Bot Live Telemetry</h2>
+      <div id="meta" class="mono">Connecting to /api/state...</div>
+      <canvas id="equityCanvas" width="720" height="260"></canvas>
+    </div>
+    <div class="card">
+      <h2>Trade Proposal & Approval</h2>
+      <p id="rationale">Waiting for live signal...</p>
+      <div>
+        <button class="approve" id="approveBtn">Make Trade</button>
+        <button class="reject" id="rejectBtn">Decline</button>
+        <button class="speak" id="speakBtn">Read Aloud</button>
+      </div>
+      <pre id="audit" class="mono" style="margin-top:14px; white-space:pre-wrap;"></pre>
+    </div>
+  </div>
+  <script>
+    let latestRationale = "";
+
+    function drawEquity(history) {
+      const canvas = document.getElementById("equityCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!history || history.length < 2) return;
+      const vals = history.map(h => h.equity_usd);
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const span = (max - min) || 1;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      vals.forEach((v, i) => {
+        const x = (i / (vals.length - 1)) * (canvas.width - 24) + 12;
+        const y = canvas.height - 16 - ((v - min) / span) * (canvas.height - 32);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    async function refreshState() {
+      const res = await fetch("/api/state");
+      const state = await res.json();
+      const snap = state.snapshot || {};
+      const ticker = snap.ticker || {};
+      const prop = state.proposal || {};
+      latestRationale = prop.rationale || state.error || "No active proposal.";
+
+      document.getElementById("meta").textContent =
+        `Status: ${state.status} | Trust-Shell Verified: ${state.trust_shell?.verified} | ` +
+        `BTC-USD: $${Number(ticker.price || 0).toFixed(2)} | Equity: $${Number(snap.equity_usd || 0).toFixed(2)} | ` +
+        `Live Orders: ${state.live_execution_enabled}`;
+      document.getElementById("rationale").textContent = latestRationale;
+      drawEquity(state.history || []);
+    }
+
+    async function sendDecision(endpoint, body) {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const out = await res.json();
+      document.getElementById("audit").textContent = JSON.stringify(out, null, 2);
+    }
+
+    document.getElementById("approveBtn").onclick = () => sendDecision("/api/approve", {});
+    document.getElementById("rejectBtn").onclick = () => sendDecision("/api/reject", { reason: "user_declined" });
+    document.getElementById("speakBtn").onclick = () => {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(latestRationale);
+      window.speechSynthesis.speak(utter);
+    };
+
+    refreshState();
+    setInterval(refreshState, 5000);
+  </script>
+</body>
+</html>
