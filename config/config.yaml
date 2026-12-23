@@ -43,3 +43,12 @@ eod_sweep:
   min_sweep_usd: 25.00
   dry_run: true                  # set false only after live execution/withdrawal checks
 
+mining_funding:
+  enabled: true
+  reinvest_share: 0.50              # 50% of realized mining profits into trader
+  reserve_share: 0.50               # 50% kept in mining/cold-storage reserve
+  btc_secret_envs: ["BTC", "btc"]
+  min_payout_btc: 0.0005
+  required_trust_scope: "trade.propose"
+  dry_run: true                     # set false only after live payout/API checks
+
