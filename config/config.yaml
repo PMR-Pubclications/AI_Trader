@@ -34,3 +34,12 @@ execution:
   venue: "spot"
   symbols: ["BTC-USD", "ETH-USD"]
   dry_run_default: true
+eod_sweep:
+  enabled: true
+  trailing_stop_pct: 0.03        # 3% trailing stop for non-winning positions
+  profit_sweep_asset: "PAXG"
+  paxg_contract_erc20: "0x45804880De22913dAFE09f4980848ECE6EcbAf78"
+  paxg_secret_env: "PAXG"
+  min_sweep_usd: 25.00
+  dry_run: true                  # set false only after live execution/withdrawal checks
+
