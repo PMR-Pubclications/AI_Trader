@@ -57,3 +57,46 @@ def annon_trade_check(
         "profile_limits": profile,
         "proposal": proposal.__dict__,
     }
+from pathlib import Path
+from scripts.deploy.mining_funding import (
+    compute_mining_allocation,
+    load_btc_wallet,
+    write_allocation_receipt,
+)
+from scripts.deploy.trust_shell_client import complete_handshake
+
+
+def fund_trader_from_mining(
+    handshake_url: str,
+    total_profit_btc: float,
+    cfg: dict,
+    receipt_path: str = "logs/results/reports/mining_funding_latest.json",
+) -> dict:
+    mf = cfg.get("mining_funding", {})
+    if not mf.get("enabled", False):
+        return {"funded": False, "reason": "mining_funding_disabled"}
+
+    # Enforce Trust-Admin handshake before accepting mining capital into the trader
+    ack = complete_handshake(
+        url=handshake_url,
+        scope=mf.get("required_trust_scope", "trade.propose"),
+    )
+    if ack.get("role") != "Trust-Admin":
+        raise PermissionError("Handshake did not grant Trust-Admin")
+
+    wallet = load_btc_wallet(tuple(mf.get("btc_secret_envs", ["BTC", "btc"])))
+    allocation = compute_mining_allocation(
+        total_profit_btc=total_profit_btc,
+        btc_wallet=wallet,
+        reinvest_share=float(mf.get("reinvest_share", 0.50)),
+        min_payout_btc=float(mf.get("min_payout_btc", 0.0005)),
+        dry_run=bool(mf.get("dry_run", True)),
+    )
+    out = write_allocation_receipt(allocation, Path(receipt_path))
+
+    return {
+        "funded": allocation.eligible_for_funding and not allocation.dry_run,
+        "session_id": ack["session_id"],
+        "receipt": str(out),
+        "allocation": allocation.__dict__,
+    }
