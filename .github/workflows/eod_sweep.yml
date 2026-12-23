@@ -1,0 +1,33 @@
+name: EOD Trade Sweep and PAXG Profit Routing
+
+on:
+  schedule:
+    - cron: "55 23 * * *"   # 23:55 UTC daily
+  workflow_dispatch:
+
+jobs:
+  eod-sweep:
+    runs-on: ubuntu-latest
+    environment: trading
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate PAXG secret and run EOD sweep
+        env:
+          PAXG: ${{ secrets.PAXG }}
+        run: |
+          python3 -c '
+          from pathlib import Path
+          from scripts.deploy.eod_sweep import OpenPosition, load_paxg_wallet, run_eod_sweep, write_sweep_receipt
+
+          wallet = load_paxg_wallet("PAXG")
+          sample_positions = [
+              OpenPosition("POS-1", "BTC-USD", "LONG", 0.05, 90000.0, 91200.0, 91500.0),
+              OpenPosition("POS-2", "ETH-USD", "LONG", 1.0, 3400.0, 3350.0, 3420.0),
+          ]
+          report = run_eod_sweep(sample_positions, paxg_wallet=wallet, trail_pct=0.03, dry_run=True)
+          out = write_sweep_receipt(report, Path("logs/results/reports/eod_sweep_latest.json"))
+          print(f"Wrote {out} for PAXG destination ending in {wallet[-6:]}")
+          '
