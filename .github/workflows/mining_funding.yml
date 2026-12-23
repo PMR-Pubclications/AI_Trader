@@ -1,0 +1,42 @@
+name: Mining Profit Split into AI-Trader
+
+on:
+  schedule:
+    - cron: "0 */12 * * *"
+  workflow_dispatch:
+
+jobs:
+  fund-trader:
+    runs-on: ubuntu-latest
+    environment: trading
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compute 50% mining profit allocation
+        env:
+          BTC: ${{ secrets.BTC }}
+          TRUST_SHELL_TRADER_HMAC_HEX: ${{ secrets.TRUST_SHELL_TRADER_HMAC_HEX }}
+        run: |
+          python3 -c '
+          from pathlib import Path
+          from scripts.deploy.mining_funding import (
+              compute_mining_allocation,
+              load_btc_wallet,
+              write_allocation_receipt,
+          )
+
+          wallet = load_btc_wallet(("BTC", "btc"))
+          # Replace sample_profit_btc with pool/payout API delta from your mining tracker
+          sample_profit_btc = 0.0020
+          alloc = compute_mining_allocation(
+              total_profit_btc=sample_profit_btc,
+              btc_wallet=wallet,
+              reinvest_share=0.50,
+              min_payout_btc=0.0005,
+              dry_run=True,
+          )
+          out = write_allocation_receipt(alloc, Path("logs/results/reports/mining_funding_latest.json"))
+          print(f"Wrote {out} (wallet suffix ..{alloc.source_wallet_suffix}, trader={alloc.trader_allocation_btc} BTC)")
+          '
