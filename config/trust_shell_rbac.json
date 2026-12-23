@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "target_subsystem": "Trust-Shell",
+  "roles": {
+    "Trust-Admin": {
+      "allowed_scopes": [
+        "trade.propose",
+        "trade.execute.scoped",
+        "trade.eod_sweep.run",
+        "telemetry.read",
+        "attestation.submit"
+      ],
+      "denied_scopes": [
+        "shell.exec_arbitrary",
+        "nftables.mutate",
+        "keys.rotate",
+        "db.drop",
+        "agency.dispatch"
+      ],
+      "max_skew_seconds": 30
+    }
+  },
+  "principal_bindings": {
+    "annon-trader": "Trust-Admin"
+  }
+}
