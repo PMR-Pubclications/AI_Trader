@@ -2,12 +2,33 @@ annon_assistant:
   os_repo: "https://github.com/PMR-Pubclications/AnnonOS/tree/main"
   mode: "paper"          # paper | live (keep paper until verified)
   require_confirmation: true
+  risk_tolerance: "moderate"   # conservative | moderate | aggressive
 
-risk_limits:
-  max_position_pct: 0.05
-  max_daily_loss_pct: 0.02
-  max_open_orders: 3
-  cooldown_seconds: 60
+risk_profiles:
+  conservative:
+    max_position_pct: 0.02
+    max_daily_loss_pct: 0.01
+    min_signal_score: 0.45
+    volatility_penalty: 1.5
+    max_open_orders: 2
+    cooldown_seconds: 180
+    min_bank_cash_buffer_pct: 0.30
+  moderate:
+    max_position_pct: 0.05
+    max_daily_loss_pct: 0.02
+    min_signal_score: 0.25
+    volatility_penalty: 1.0
+    max_open_orders: 3
+    cooldown_seconds: 60
+    min_bank_cash_buffer_pct: 0.15
+  aggressive:
+    max_position_pct: 0.10
+    max_daily_loss_pct: 0.05
+    min_signal_score: 0.15
+    volatility_penalty: 0.6
+    max_open_orders: 5
+    cooldown_seconds: 15
+    min_bank_cash_buffer_pct: 0.05
 
 execution:
   venue: "spot"
