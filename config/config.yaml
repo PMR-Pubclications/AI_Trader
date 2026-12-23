@@ -1,0 +1,15 @@
+annon_assistant:
+  os_repo: "https://github.com/PMR-Pubclications/AnnonOS/tree/main"
+  mode: "paper"          # paper | live (keep paper until verified)
+  require_confirmation: true
+
+risk_limits:
+  max_position_pct: 0.05
+  max_daily_loss_pct: 0.02
+  max_open_orders: 3
+  cooldown_seconds: 60
+
+execution:
+  venue: "spot"
+  symbols: ["BTC-USD", "ETH-USD"]
+  dry_run_default: true
