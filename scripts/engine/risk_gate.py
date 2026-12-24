@@ -75,3 +75,11 @@ class RiskGate:
 
     def mark_executed(self, symbol: str):
         self.last_trade_ts[symbol] = time.time()
+
+@dataclass(frozen=True)
+class OSPressureSnapshot:
+    handshake_ok: bool
+    pressure_index: float          # Normalized 0.0–1.0 (thermal/load/backpressure)
+    max_pressure_index: float = 0.85
+    storage_free_gb: float = 30.0
+    min_storage_free_gb: float = 5.0
