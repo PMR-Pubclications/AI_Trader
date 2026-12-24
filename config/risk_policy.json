@@ -1,0 +1,14 @@
+{
+  "max_notional_per_order_usd": 250.0,
+  "max_total_exposure_usd": 1000.0,
+  "max_open_positions": 3,
+  "max_daily_drawdown_pct": 2.0,
+  "max_tick_age_seconds": 5.0,
+  "min_edge_after_fees_bps": 15.0,
+  "per_symbol_cooldown_seconds": 60,
+  "gas_reserve_partition_pct": 15.0,
+  "gas_reserve_partition_cap_btc": 0.002,
+  "min_fee_reserve_btc": 0.0005,
+  "max_hot_balance_btc": 0.02,
+  "mode": "shadow"
+}
