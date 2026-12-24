@@ -76,3 +76,38 @@ class BitcoinCoreRPCAdapter:
 
     def broadcast_raw_tx(self, signed_hex: str) -> str:
         return self.call("sendrawtransaction", [signed_hex], per_wallet=False)
+
+    def create_funded_psbt(
+        self,
+        destination_address: str,
+        amount_btc: float,
+        fee_rate_sat_vb: float | None = None,
+        subtract_fee_from_output: bool = False,
+        replaceable: bool = True,
+        locktime: int = 0,
+        bip32derivs: bool = True,
+    ) -> dict:
+        """Creates an unsigned, funded PSBT for cold-vault sweep proposals.
+
+        Calls Bitcoin Core's `walletcreatefundedpsbt` with empty inputs so the
+        hot wallet selects coins automatically and attaches UTXO/script metadata.
+        Returns {"psbt": str, "fee": float, "changepos": int}.
+        """
+        if amount_btc <= 0:
+            raise ValueError(f"amount_btc must be positive, got {amount_btc}")
+
+        inputs: list[dict] = []  # Empty => Bitcoin Core auto-selects wallet UTXOs
+        outputs = [{destination_address: f"{amount_btc:.8f}"}]
+
+        options: dict = {"replaceable": replaceable}
+        if fee_rate_sat_vb is not None:
+            options["fee_rate"] = round(float(fee_rate_sat_vb), 2)
+        if subtract_fee_from_output:
+            options["subtractFeeFromOutputs"] = [0]
+
+        return self.call(
+            "walletcreatefundedpsbt",
+            [inputs, outputs, locktime, options, bip32derivs],
+            per_wallet=True,
+        )
+
