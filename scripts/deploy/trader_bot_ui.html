@@ -6,36 +6,145 @@
   <title>Trader_Bot Live Console</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0b0f17; color: #e6edf3; margin: 0; padding: 20px; }
-    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; max-width: 1200px; margin: auto; }
+    .container { max-width: 1200px; margin: auto; display: flex; flex-direction: column; gap: 16px; }
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .grid, .grid-2 { grid-template-columns: 1fr; } }
     .card { background: #131b26; border: 1px solid #263244; border-radius: 10px; padding: 16px; }
-    button { padding: 10px 14px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 600; margin-right: 8px; }
+    h2 { margin-top: 0; font-size: 18px; }
+    h3 { margin: 12px 0 8px; font-size: 14px; color: #94a3b8; }
+    button { padding: 10px 14px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 600; margin-right: 8px; margin-bottom: 6px; }
     .approve { background: #16a34a; color: #fff; }
     .reject { background: #dc2626; color: #fff; }
     .speak { background: #2563eb; color: #fff; }
+    .export { background: #d97706; color: #fff; }
+    .secondary { background: #334155; color: #e6edf3; }
+    button:hover { opacity: 0.92; }
     canvas { width: 100%; height: 260px; background: #0d131c; border-radius: 8px; }
     .mono { font-family: ui-monospace, monospace; font-size: 13px; }
+    .muted { color: #94a3b8; font-size: 13px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    input[type="text"], input[type="number"] {
+      background: #0d131c; border: 1px solid #263244; color: #e6edf3;
+      border-radius: 6px; padding: 8px 10px; font-family: ui-monospace, monospace; font-size: 13px;
+    }
+    input[type="text"] { flex: 1; min-width: 220px; }
+    input[type="number"] { width: 110px; }
+    label.inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #cbd5e1; cursor: pointer; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge-ok { background: #14532d; color: #86efac; }
+    .badge-warn { background: #78350f; color: #fde68a; }
+    .badge-skip { background: #1e293b; color: #94a3b8; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #1e293b; }
+    th { color: #94a3b8; font-weight: 600; }
+    .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    .links a {
+      color: #38bdf8; text-decoration: none; font-family: ui-monospace, monospace; font-size: 12px;
+      background: #0d131c; border: 1px solid #263244; padding: 6px 10px; border-radius: 6px;
+    }
+    .links a:hover { border-color: #38bdf8; }
+    pre.log { margin-top: 10px; white-space: pre-wrap; background: #0d131c; padding: 10px; border-radius: 6px; border: 1px solid #1e293b; max-height: 220px; overflow-y: auto; }
   </style>
 </head>
 <body>
-  <div class="grid">
-    <div class="card">
-      <h2>Trader_Bot Live Telemetry</h2>
-      <div id="meta" class="mono">Connecting to /api/state...</div>
-      <canvas id="equityCanvas" width="720" height="260"></canvas>
-    </div>
-    <div class="card">
-      <h2>Trade Proposal & Approval</h2>
-      <p id="rationale">Waiting for live signal...</p>
-      <div>
-        <button class="approve" id="approveBtn">Make Trade</button>
-        <button class="reject" id="rejectBtn">Decline</button>
-        <button class="speak" id="speakBtn">Read Aloud</button>
+  <div class="container">
+    <!-- Top Row: Telemetry + Trade Proposal -->
+    <div class="grid">
+      <div class="card">
+        <h2>Trader_Bot Live Telemetry</h2>
+        <div id="meta" class="mono" style="margin-bottom:10px;">Connecting to /api/state...</div>
+        <canvas id="equityCanvas" width="720" height="260"></canvas>
       </div>
-      <pre id="audit" class="mono" style="margin-top:14px; white-space:pre-wrap;"></pre>
+      <div class="card">
+        <h2>Trade Proposal &amp; Approval</h2>
+        <p id="rationale">Waiting for live signal...</p>
+        <div>
+          <button class="approve" id="approveBtn">Make Trade</button>
+          <button class="reject" id="rejectBtn">Decline</button>
+          <button class="speak" id="speakBtn">Read Aloud</button>
+        </div>
+        <pre id="audit" class="mono log"></pre>
+      </div>
+    </div>
+
+    <!-- Middle Row: EOD Waterfall & Manual TXID Confirmation -->
+    <div class="grid-2">
+      <div class="card">
+        <h2>EOD Waterfall &amp; 50/50 PAXG Sweep</h2>
+        <p class="muted" style="margin-top:0;">
+          Priority order: 15% capped gas reserve &rarr; BillPayPlanner (bills &amp; taxes) &rarr; 50/50 split on net distributable balance (ELLIPAL cold ETH address, manual tap only).
+        </p>
+        <table>
+          <thead>
+            <tr><th>Bucket</th><th>Rule</th><th>Latest</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1. Gas Reserve</td><td>15% capped ($150 cap)</td><td class="mono" id="wfGas">—</td></tr>
+            <tr><td>2. Bills Queue</td><td>40% of post-gas</td><td class="mono" id="wfBills">—</td></tr>
+            <tr><td>3. Tax Reserve</td><td>25% of post-gas</td><td class="mono" id="wfTaxes">—</td></tr>
+            <tr><td>4a. PAXG Sweep</td><td>50% net (&ge;$250 floor, gas &le;1% / $5)</td><td class="mono" id="wfPaxg">—</td></tr>
+            <tr><td>4b. Stay Trading</td><td>50% net liquid</td><td class="mono" id="wfStay">—</td></tr>
+          </tbody>
+        </table>
+        <div class="row" style="margin-top:12px;">
+          <button class="secondary" id="runWaterfallBtn">Run EOD Waterfall</button>
+          <span id="wfStatusBadge" class="badge badge-skip">IDLE</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Confirm Manual PAXG Sweep &amp; Audit Export</h2>
+        <p class="muted" style="margin-top:0;">
+          Record the on-chain TXID and actual ETH gas after tapping your ELLIPAL wallet. Flags <span class="badge badge-warn">WARN</span> if variance exceeds +$2.00 or +25% of estimate.
+        </p>
+        <div class="row">
+          <input type="number" id="sweepId" placeholder="Sweep ID" min="1" step="1" />
+          <input type="number" id="actualGasEth" placeholder="Gas ETH" min="0" step="0.00001" />
+          <input type="number" id="ethPriceUsd" placeholder="ETH USD" min="1" step="1" />
+        </div>
+        <div class="row">
+          <input type="text" id="txidInput" placeholder="0x... (64 hex chars)" />
+          <button class="approve" id="confirmSweepBtn">Confirm Sweep</button>
+        </div>
+
+        <hr style="border:0; border-top:1px solid #263244; margin:14px 0;" />
+
+        <h3>Export Audit Trail (data/audit.db &rarr; CSV)</h3>
+        <div class="row">
+          <button class="export" id="exportAuditBtn">Export Audit CSV</button>
+          <label class="inline">
+            <input type="checkbox" id="confirmedOnlyChk" />
+            Confirmed PAXG sweeps only
+          </label>
+        </div>
+        <pre id="sweepLog" class="mono log"></pre>
+      </div>
+    </div>
+
+    <!-- Bottom Row: Repo Script Links -->
+    <div class="card">
+      <h2>Repository Scripts &amp; Data Paths</h2>
+      <div class="links">
+        <a href="engine/eod_waterfall.py" target="_blank">engine/eod_waterfall.py</a>
+        <a href="engine/paxg_sweep.py" target="_blank">engine/paxg_sweep.py</a>
+        <a href="engine/chain_adapters.py" target="_blank">engine/chain_adapters.py</a>
+        <a href="scripts/export_audit_csv.py" target="_blank">scripts/export_audit_csv.py</a>
+        <a href="data/audit.db" target="_blank">data/audit.db</a>
+      </div>
+      <div class="muted" style="margin-top:8px;">
+        Zero wallet keys or card secrets stored in repo configs. CLI export fallback:
+        <span class="mono">python3 scripts/export_audit_csv.py --db data/audit.db --out-dir exports</span>
+      </div>
     </div>
   </div>
+
   <script>
     let latestRationale = "";
+
+    function fmtUsd(val) {
+      return val === undefined || val === null ? "—" : "$" + Number(val).toFixed(2);
+    }
 
     function drawEquity(history) {
       const canvas = document.getElementById("equityCanvas");
@@ -57,30 +166,58 @@
       ctx.stroke();
     }
 
-    async function refreshState() {
-      const res = await fetch("/api/state");
-      const state = await res.json();
-      const snap = state.snapshot || {};
-      const ticker = snap.ticker || {};
-      const prop = state.proposal || {};
-      latestRationale = prop.rationale || state.error || "No active proposal.";
+    function renderWaterfall(wf) {
+      if (!wf) return;
+      document.getElementById("wfGas").textContent = fmtUsd(wf.gas_reserved_usd);
+      document.getElementById("wfBills").textContent = fmtUsd(wf.bills_usd);
+      document.getElementById("wfTaxes").textContent = fmtUsd(wf.taxes_usd);
+      document.getElementById("wfPaxg").textContent = fmtUsd(wf.paxg_target_usd);
+      document.getElementById("wfStay").textContent = fmtUsd(wf.stay_trading_usd);
 
-      document.getElementById("meta").textContent =
-        `Status: ${state.status} | Trust-Shell Verified: ${state.trust_shell?.verified} | ` +
-        `BTC-USD: $${Number(ticker.price || 0).toFixed(2)} | Equity: $${Number(snap.equity_usd || 0).toFixed(2)} | ` +
-        `Live Orders: ${state.live_execution_enabled}`;
-      document.getElementById("rationale").textContent = latestRationale;
-      drawEquity(state.history || []);
+      const badge = document.getElementById("wfStatusBadge");
+      const status = wf.status || "IDLE";
+      badge.textContent = status;
+      badge.className = "badge " + (
+        status === "CONFIRMED" || status === "OK" ? "badge-ok" :
+        status === "PENDING_MANUAL_SWEEP" || status === "WARN" ? "badge-warn" : "badge-skip"
+      );
     }
 
-    async function sendDecision(endpoint, body) {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      });
-      const out = await res.json();
-      document.getElementById("audit").textContent = JSON.stringify(out, null, 2);
+    async function refreshState() {
+      try {
+        const res = await fetch("/api/state");
+        const state = await res.json();
+        const snap = state.snapshot || {};
+        const ticker = snap.ticker || {};
+        const prop = state.proposal || {};
+        latestRationale = prop.rationale || state.error || "No active proposal.";
+
+        document.getElementById("meta").textContent =
+          `Status: ${state.status} | Trust-Shell Verified: ${state.trust_shell?.verified} | ` +
+          `BTC-USD: $${Number(ticker.price || 0).toFixed(2)} | Equity: $${Number(snap.equity_usd || 0).toFixed(2)} | ` +
+          `Live Orders: ${state.live_execution_enabled}`;
+        document.getElementById("rationale").textContent = latestRationale;
+        drawEquity(state.history || []);
+        if (state.waterfall) renderWaterfall(state.waterfall);
+      } catch (err) {
+        document.getElementById("meta").textContent = `Offline /api/state (${err.message})`;
+      }
+    }
+
+    async function sendDecision(endpoint, body, targetId = "audit") {
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const out = await res.json();
+        document.getElementById(targetId).textContent = JSON.stringify(out, null, 2);
+        return out;
+      } catch (err) {
+        document.getElementById(targetId).textContent = `Request failed (${endpoint}): ${err.message}`;
+        return null;
+      }
     }
 
     document.getElementById("approveBtn").onclick = () => sendDecision("/api/approve", {});
@@ -90,6 +227,64 @@
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(latestRationale);
       window.speechSynthesis.speak(utter);
+    };
+
+    document.getElementById("runWaterfallBtn").onclick = async () => {
+      const out = await sendDecision("/api/eod_waterfall", {}, "sweepLog");
+      if (out) renderWaterfall(out);
+    };
+
+    document.getElementById("confirmSweepBtn").onclick = async () => {
+      const sweep_id = Number(document.getElementById("sweepId").value);
+      const actual_gas_eth = Number(document.getElementById("actualGasEth").value);
+      const eth_price_usd = Number(document.getElementById("ethPriceUsd").value);
+      const txid = document.getElementById("txidInput").value.trim();
+
+      if (!sweep_id || !txid || !eth_price_usd) {
+        document.getElementById("sweepLog").textContent =
+          "Enter Sweep ID, TXID (0x + 64 hex chars), actual gas ETH, and ETH price USD.";
+        return;
+      }
+      await sendDecision(
+        "/api/confirm_sweep",
+        { sweep_id, txid, actual_gas_eth, eth_price_usd },
+        "sweepLog"
+      );
+    };
+
+    document.getElementById("exportAuditBtn").onclick = async () => {
+      const confirmedOnly = document.getElementById("confirmedOnlyChk").checked;
+      const log = document.getElementById("sweepLog");
+      log.textContent = "Requesting audit CSV export...";
+
+      try {
+        const res = await fetch(`/api/export_audit?confirmed_only=${confirmedOnly}`, {
+          method: "POST"
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const contentType = res.headers.get("content-type") || "";
+        if (contentType.includes("text/csv")) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = confirmedOnly ? "daily_paxg_sweeps_confirmed.csv" : "audit_export.csv";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          log.textContent = "Audit CSV downloaded.";
+        } else {
+          const out = await res.json();
+          log.textContent = JSON.stringify(out, null, 2);
+        }
+      } catch (err) {
+        const flag = confirmedOnly ? " --confirmed-only" : "";
+        log.textContent =
+          `Export endpoint unavailable (${err.message}).\nRun locally:\n` +
+          `python3 scripts/export_audit_csv.py --db data/audit.db --out-dir exports${flag}`;
+      }
     };
 
     refreshState();
