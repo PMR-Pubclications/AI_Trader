@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from engineer_defense_bridge import make_bot_guard
 from scripts.deploy.market_feed import get_account_snapshot
 from scripts.deploy.predict import propose_trade
 
@@ -100,6 +101,17 @@ def submit_exchange_order(proposal: dict) -> dict:
     endpoint = os.environ.get("EXCHANGE_ORDER_WEBHOOK_URL", "").strip()
     if not endpoint:
         raise RuntimeError("LIVE_TRADING_ENABLED=true but EXCHANGE_ORDER_WEBHOOK_URL is not set.")
+    allowed_hosts = tuple(
+        host.strip()
+        for host in os.environ.get("EXCHANGE_ORDER_ALLOWED_HOSTS", "").split(",")
+        if host.strip()
+    )
+    guard = make_bot_guard(
+        "AI_Trader.exchange_order",
+        (Path(__file__).resolve().parents[2],),
+        allowed_hosts=allowed_hosts,
+    )
+    guard.validate_host(endpoint)
     req = urllib.request.Request(
         endpoint,
         data=json.dumps(proposal).encode("utf-8"),

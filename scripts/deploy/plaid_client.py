@@ -1,27 +1,29 @@
 import os
-import plaid
-from plaid.api import plaid_api
-from plaid.model.accounts_balance_get_request import AccountsBalanceGetRequest
-from plaid.model.country_code import CountryCode
-from plaid.model.item_public_token_exchange_request import ItemPublicTokenExchangeRequest
-from plaid.model.link_token_create_request import LinkTokenCreateRequest
-from plaid.model.link_token_create_request_user import LinkTokenCreateRequestUser
-from plaid.model.products import Products
+from plaid.legacy import ApiClient, Configuration, Environment
+from plaid.legacy.api import plaid_api
+from plaid.legacy.model.accounts_balance_get_request import AccountsBalanceGetRequest
+from plaid.legacy.model.country_code import CountryCode
+from plaid.legacy.model.item_public_token_exchange_request import ItemPublicTokenExchangeRequest
+from plaid.legacy.model.link_token_create_request import LinkTokenCreateRequest
+from plaid.legacy.model.link_token_create_request_user import LinkTokenCreateRequestUser
+from plaid.legacy.model.products import Products
 
 
 def build_plaid_client(env: str = "sandbox") -> plaid_api.PlaidApi:
     host_map = {
-        "sandbox": plaid.Environment.Sandbox,
-        "production": plaid.Environment.Production,
+        "sandbox": Environment.Sandbox,
+        "production": Environment.Production,
     }
-    configuration = plaid.Configuration(
+    if env not in host_map:
+        raise ValueError(f"Unsupported Plaid environment: {env}")
+    configuration = Configuration(
         host=host_map[env],
         api_key={
             "clientId": os.environ["PLAID_CLIENT_ID"],
             "secret": os.environ["PLAID_SECRET"],
         },
     )
-    return plaid_api.PlaidApi(plaid.ApiClient(configuration))
+    return plaid_api.PlaidApi(ApiClient(configuration))
 
 
 def create_link_token(client: plaid_api.PlaidApi, user_id: str, client_name: str = "Annon Trader") -> str:

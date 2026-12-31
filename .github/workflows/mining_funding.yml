@@ -14,12 +14,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compute 50% mining profit allocation
+      - name: Compute safe mining profit preview
         env:
           BTC: ${{ secrets.BTC }}
           TRUST_SHELL_TRADER_HMAC_HEX: ${{ secrets.TRUST_SHELL_TRADER_HMAC_HEX }}
         run: |
-          python3 -c '
+          python3 - <<'PY'
           from pathlib import Path
           from scripts.deploy.mining_funding import (
               compute_mining_allocation,
@@ -27,7 +27,7 @@ jobs:
               write_allocation_receipt,
           )
 
-          wallet = load_btc_wallet(("BTC", "btc"))
+          wallet = load_btc_wallet(("BTC", "btc"), required=False)
           # Replace sample_profit_btc with pool/payout API delta from your mining tracker
           sample_profit_btc = 0.0020
           alloc = compute_mining_allocation(
@@ -38,5 +38,12 @@ jobs:
               dry_run=True,
           )
           out = write_allocation_receipt(alloc, Path("logs/results/reports/mining_funding_latest.json"))
-          print(f"Wrote {out} (wallet suffix ..{alloc.source_wallet_suffix}, trader={alloc.trader_allocation_btc} BTC)")
-          '
+          print(f"Wrote {out} (dry-run trader allocation={alloc.trader_allocation_btc} BTC)")
+          PY
+      - name: Upload mining allocation dry-run report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mining-funding-report
+          path: logs/results/reports/mining_funding_latest.json
+          if-no-files-found: error
+          retention-days: 14

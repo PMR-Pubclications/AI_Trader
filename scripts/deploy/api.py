@@ -3,8 +3,17 @@ import yaml
 from scripts.deploy.predict import TradeProposal, propose_trade
 
 
-def load_config(path: str = "config/config.yaml") -> dict:
-    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_config(path: str | Path = "config/config.yaml") -> dict:
+    config_path = Path(path)
+    if not config_path.is_absolute():
+        config_path = REPOSITORY_ROOT / config_path
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(f"Configuration must be a YAML object: {config_path}")
+    return config
 
 
 def resolve_risk_profile(cfg: dict, override_level: str | None = None) -> tuple[str, dict]:
@@ -84,13 +93,17 @@ def fund_trader_from_mining(
     if ack.get("role") != "Trust-Admin":
         raise PermissionError("Handshake did not grant Trust-Admin")
 
-    wallet = load_btc_wallet(tuple(mf.get("btc_secret_envs", ["BTC", "btc"])))
+    dry_run = bool(mf.get("dry_run", True))
+    wallet = load_btc_wallet(
+        tuple(mf.get("btc_secret_envs", ["BTC", "btc"])),
+        required=not dry_run,
+    )
     allocation = compute_mining_allocation(
         total_profit_btc=total_profit_btc,
         btc_wallet=wallet,
         reinvest_share=float(mf.get("reinvest_share", 0.50)),
         min_payout_btc=float(mf.get("min_payout_btc", 0.0005)),
-        dry_run=bool(mf.get("dry_run", True)),
+        dry_run=dry_run,
     )
     out = write_allocation_receipt(allocation, Path(receipt_path))
 

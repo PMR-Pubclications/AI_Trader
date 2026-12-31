@@ -3,10 +3,21 @@ import json
 import os
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
+
+from engineer_defense_bridge import make_bot_guard
 
 
 def fetch_spot_ticker(symbol: str = "BTC-USD", timeout_s: float = 5.0) -> dict:
+    if not symbol or any(char not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-" for char in symbol):
+        raise ValueError(f"Invalid spot symbol: {symbol}")
     url = f"https://api.exchange.coinbase.com/products/{symbol}/ticker"
+    guard = make_bot_guard(
+        "AI_Trader.market_feed",
+        (Path(__file__).resolve().parents[2],),
+        allowed_hosts=("api.exchange.coinbase.com",),
+    )
+    guard.validate_host(url)
     req = urllib.request.Request(url, headers={"User-Agent": "AnnonTraderBot/1.0"})
     with urllib.request.urlopen(req, timeout=timeout_s) as resp:
         data = json.loads(resp.read().decode("utf-8"))
