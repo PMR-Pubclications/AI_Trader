@@ -1,0 +1,2 @@
+env:
+  BTC_RECEIVE: ${{ secrets.btc_receive }}
