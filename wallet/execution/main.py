@@ -47,3 +47,40 @@ class LiveCCXTBroker(Broker):
 
     def create_market_order(self, symbol: str, side: str, amount: float, ref_price: float) -> dict:
         return self.ex.create_order(symbol, "market", side, amount)
+
+import argparse
+import asyncio
+from wallet_gate import BalanceBelowThresholdError, WalletBalanceListener, WalletSnapshot
+
+
+async def run_ai_trader(snapshot: WalletSnapshot) -> None:
+    # Replace with your actual AI_Trader execution loop.
+    print(f"[trader] Active with ~${snapshot.balance_usd:.2f} USD equivalent.")
+
+
+async def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["watch", "run"], help="watch=auto-start, run=manual")
+    args = parser.parse_args()
+
+    listener = WalletBalanceListener(
+        start_trader_cb=run_ai_trader,
+        threshold_usd=50.0,
+        poll_interval_sec=15.0,
+    )
+
+    if args.mode == "run":
+        try:
+            await listener.run_command()
+        except BalanceBelowThresholdError as exc:
+            print(str(exc))
+            raise SystemExit(1)
+        if listener._trader_task:
+            await listener._trader_task
+    else:
+        await listener.listen_forever()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+
