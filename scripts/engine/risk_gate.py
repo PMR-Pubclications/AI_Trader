@@ -1,4 +1,5 @@
 import time
+from dataclasses import dataclass
 from typing import Dict, Tuple
 from .models import MarketTick, OrderIntent, OrderSide, Signal
 

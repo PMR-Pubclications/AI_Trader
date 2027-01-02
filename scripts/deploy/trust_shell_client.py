@@ -3,12 +3,26 @@ import hashlib
 import hmac
 import json
 import os
+from pathlib import Path
 import urllib.request
+
+from engineer_defense_bridge import make_bot_guard
 from scripts.deploy.trust_shell_handshake import build_handshake_payload
 
 
 def complete_handshake(url: str, scope: str, timeout_s: float = 5.0) -> dict:
     principal = "annon-trader"
+    allowed_hosts = tuple(
+        host.strip()
+        for host in os.environ.get("TRUST_SHELL_ALLOWED_HOSTS", "").split(",")
+        if host.strip()
+    )
+    guard = make_bot_guard(
+        "AI_Trader.trust_shell",
+        (Path(__file__).resolve().parents[2],),
+        allowed_hosts=allowed_hosts,
+    )
+    guard.validate_host(url)
     trader_secret = os.environ["TRUST_SHELL_TRADER_HMAC_HEX"]
     ack_secret = os.environ.get("TRUST_SHELL_ACK_HMAC_HEX", trader_secret)
 

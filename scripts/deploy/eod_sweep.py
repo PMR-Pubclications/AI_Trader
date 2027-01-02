@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import math
 import os
 import re
 from dataclasses import dataclass
@@ -26,8 +27,10 @@ class OpenPosition:
         return delta * self.quantity
 
 
-def load_paxg_wallet(env_var: str = "PAXG") -> str:
+def load_paxg_wallet(env_var: str = "PAXG", *, required: bool = True) -> str | None:
     addr = os.environ.get(env_var, "").strip()
+    if not addr and not required:
+        return None
     if not EVM_ADDR_RE.match(addr):
         raise ValueError(f"Secret/env '{env_var}' is missing or not a valid 0x-prefixed EVM address.")
     return addr
@@ -42,11 +45,18 @@ def compute_trailing_stop_price(pos: OpenPosition, trail_pct: float) -> float:
 
 def run_eod_sweep(
     positions: list[OpenPosition],
-    paxg_wallet: str,
+    paxg_wallet: str | None,
     trail_pct: float = 0.03,
     min_sweep_usd: float = 25.0,
     dry_run: bool = True,
 ) -> dict:
+    if not math.isfinite(trail_pct) or not 0.0 < trail_pct < 1.0:
+        raise ValueError("trail_pct must be a finite value between 0 and 1")
+    if not math.isfinite(min_sweep_usd) or min_sweep_usd < 0:
+        raise ValueError("min_sweep_usd must be a finite non-negative number")
+    if not dry_run and not paxg_wallet:
+        raise ValueError("A PAXG destination wallet is required when dry_run is false")
+
     closed_winners: list[dict] = []
     trailing_stops: list[dict] = []
     realized_profit_usd = 0.0
@@ -79,7 +89,11 @@ def run_eod_sweep(
         "asset": "PAXG",
         "destination_wallet": paxg_wallet,
         "amount_usd_equivalent": round(realized_profit_usd, 4),
-        "status": "QUEUED" if sweep_eligible else "BELOW_MIN_THRESHOLD",
+        "status": (
+            "DRY_RUN"
+            if dry_run
+            else "QUEUED" if sweep_eligible else "BELOW_MIN_THRESHOLD"
+        ),
         "dry_run": dry_run,
     }
 

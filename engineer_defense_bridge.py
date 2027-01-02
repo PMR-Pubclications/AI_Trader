@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ def make_bot_guard(
     allowed_hosts: tuple[str, ...] = (),
     max_steps: int = 25,
 ) -> EngineerDefenseGuard:
-    """Create a bot-scoped EngineerDefenseGuard using Trust-Main's policy."""
+    """Create a bot-scoped EngineerDefenseGuard with shell execution disabled."""
     policy = DefensePolicy(
         allowed_roots=allowed_roots,
         allowed_hosts=allowed_hosts,
@@ -37,13 +38,23 @@ def verify_known_signature(
 ) -> bool:
     """Scrub/normalize text fields, check size, and verify expected HMAC signature."""
     guard.check_budget()
-    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    raw = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
     if len(raw) > guard.policy.max_payload_bytes:
         guard.audit.record("payload_boundary", "deny", f"{label} exceeded max_payload_bytes")
         return False
 
-    # Inspect decoded/scrubbed text for hidden control chars or leaked secrets.
-    _ = guard.normalize_and_decode(raw.decode("utf-8", errors="replace"))
+    payload_text = raw.decode("utf-8", errors="replace")
+    if guard.normalize_and_decode(payload_text) != payload_text:
+        guard.audit.record("payload_boundary", "deny", f"{label} changed during normalization")
+        return False
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", signature_hex):
+        guard.audit.record("signature_check", "deny", f"{label} has an invalid signature encoding")
+        return False
     expected = hmac.new(signing_key, raw, hashlib.sha256).hexdigest()
     ok = hmac.compare_digest(expected, signature_hex)
     guard.audit.record("signature_check", "allow" if ok else "deny", label)

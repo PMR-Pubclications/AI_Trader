@@ -1,4 +1,4 @@
-name: EOD Trade Sweep and PAXG Profit Routing
+name: EOD Trade Sweep Dry-Run Preview
 
 on:
   schedule:
@@ -14,20 +14,27 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Validate PAXG secret and run EOD sweep
+      - name: Run safe EOD sweep preview
         env:
           PAXG: ${{ secrets.PAXG }}
         run: |
-          python3 -c '
+          python3 - <<'PY'
           from pathlib import Path
           from scripts.deploy.eod_sweep import OpenPosition, load_paxg_wallet, run_eod_sweep, write_sweep_receipt
 
-          wallet = load_paxg_wallet("PAXG")
+          wallet = load_paxg_wallet("PAXG", required=False)
           sample_positions = [
               OpenPosition("POS-1", "BTC-USD", "LONG", 0.05, 90000.0, 91200.0, 91500.0),
               OpenPosition("POS-2", "ETH-USD", "LONG", 1.0, 3400.0, 3350.0, 3420.0),
           ]
           report = run_eod_sweep(sample_positions, paxg_wallet=wallet, trail_pct=0.03, dry_run=True)
           out = write_sweep_receipt(report, Path("logs/results/reports/eod_sweep_latest.json"))
-          print(f"Wrote {out} for PAXG destination ending in {wallet[-6:]}")
-          '
+          print(f"Wrote dry-run report to {out}")
+          PY
+      - name: Upload EOD dry-run report
+        uses: actions/upload-artifact@v4
+        with:
+          name: eod-sweep-report
+          path: logs/results/reports/eod_sweep_latest.json
+          if-no-files-found: error
+          retention-days: 14
